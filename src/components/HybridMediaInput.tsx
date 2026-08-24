@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
-import { Upload, Link as LinkIcon, Trash2, Video, Image as ImageIcon, Check } from 'lucide-react';
+import { Upload, Link as LinkIcon, Trash2, Check, Loader2 } from 'lucide-react';
+import { supabase, isSupabaseConfigured } from '../services/supabaseClient';
 
 interface HybridMediaInputProps {
   label: string;
@@ -18,31 +19,70 @@ const HybridMediaInput: React.FC<HybridMediaInputProps> = ({
 }) => {
   const [mode, setMode] = useState<'upload' | 'url'>('url');
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isDataUrl = value && value.startsWith('data:');
   const isVideo = mediaType === 'video' || (value && (value.endsWith('.mp4') || value.startsWith('data:video')));
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setUploading(true);
-    const reader = new FileReader();
+    setUploadError('');
 
+    // If Supabase is configured, upload to Supabase Storage bucket
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const ext = file.name.split('.').pop() || 'bin';
+        const uniqueName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
+        const filePath = `uploads/${uniqueName}`;
+
+        const { error: uploadErr } = await supabase.storage
+          .from('alquimia-media')
+          .upload(filePath, file, {
+            cacheControl: '31536000',
+            upsert: false
+          });
+
+        if (uploadErr) {
+          throw uploadErr;
+        }
+
+        // Get public URL
+        const { data: urlData } = supabase.storage
+          .from('alquimia-media')
+          .getPublicUrl(filePath);
+
+        if (urlData?.publicUrl) {
+          onChange(urlData.publicUrl);
+        } else {
+          throw new Error('No se pudo obtener la URL pública del archivo.');
+        }
+      } catch (err: any) {
+        console.error('Supabase Storage upload error:', err);
+        setUploadError(err.message || 'Error al subir el archivo a Supabase Storage.');
+        // Fallback to local base64
+        fallbackToBase64(file);
+      }
+    } else {
+      // Fallback: No Supabase configured, use local base64 (only works locally)
+      fallbackToBase64(file);
+    }
+
+    setUploading(false);
+  };
+
+  const fallbackToBase64 = (file: File) => {
+    const reader = new FileReader();
     reader.onload = (event) => {
       const result = event.target?.result as string;
-      if (result) {
-        onChange(result);
-      }
-      setUploading(false);
+      if (result) onChange(result);
     };
-
     reader.onerror = () => {
-      alert('Error al leer el archivo local.');
-      setUploading(false);
+      setUploadError('Error al leer el archivo local.');
     };
-
     reader.readAsDataURL(file);
   };
 
@@ -95,7 +135,7 @@ const HybridMediaInput: React.FC<HybridMediaInputProps> = ({
             gap: '0.4rem'
           }}
         >
-          <Upload size={12} /> Subir Archivo Local
+          <Upload size={12} /> Subir Archivo
         </button>
       </div>
 
@@ -138,16 +178,33 @@ const HybridMediaInput: React.FC<HybridMediaInputProps> = ({
               border: '1px dashed var(--brand-red)',
               color: 'white',
               fontSize: '0.85rem',
-              cursor: 'pointer',
+              cursor: uploading ? 'wait' : 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '0.5rem'
+              gap: '0.5rem',
+              opacity: uploading ? 0.6 : 1
             }}
           >
-            <Upload size={16} color="var(--brand-red)" />
-            <span>{uploading ? 'Cargando archivo...' : isDataUrl ? 'Archivo Cargado (Cambiar)' : 'Seleccionar Archivo Local'}</span>
+            {uploading ? (
+              <>
+                <Loader2 size={16} color="var(--brand-red)" style={{ animation: 'spin 1s linear infinite' }} />
+                <span>Subiendo a Supabase Storage...</span>
+              </>
+            ) : (
+              <>
+                <Upload size={16} color="var(--brand-red)" />
+                <span>{value && !isDataUrl ? 'Cambiar Archivo' : 'Seleccionar Archivo'}</span>
+              </>
+            )}
           </button>
+        </div>
+      )}
+
+      {/* Upload Error */}
+      {uploadError && (
+        <div style={{ marginTop: '0.4rem', fontSize: '0.75rem', color: '#ff6b6b', padding: '0.4rem 0.6rem', borderRadius: '6px', background: 'rgba(255,0,0,0.1)' }}>
+          ⚠️ {uploadError}
         </div>
       )}
 
@@ -166,7 +223,7 @@ const HybridMediaInput: React.FC<HybridMediaInputProps> = ({
             gap: '0.75rem'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', overflow: 'hidden' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', overflow: 'hidden', flex: 1 }}>
             {isVideo ? (
               <video
                 src={value}
@@ -174,22 +231,23 @@ const HybridMediaInput: React.FC<HybridMediaInputProps> = ({
                 loop
                 autoPlay
                 playsInline
-                style={{ width: '45px', height: '45px', objectFit: 'cover', borderRadius: '6px', background: '#000' }}
+                style={{ width: '45px', height: '45px', objectFit: 'cover', borderRadius: '6px', background: '#000', flexShrink: 0 }}
               />
             ) : (
               <img
                 src={value}
                 alt="Vista previa"
-                style={{ width: '45px', height: '45px', objectFit: 'cover', borderRadius: '6px', background: '#000' }}
+                style={{ width: '45px', height: '45px', objectFit: 'cover', borderRadius: '6px', background: '#000', flexShrink: 0 }}
               />
             )}
 
-            <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
               <div style={{ fontSize: '0.75rem', color: '#4ef081', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                <Check size={12} /> {isDataUrl ? 'Archivo Local Almacenado' : 'Link Externo Válido'}
+                <Check size={12} />
+                {isDataUrl ? 'Archivo Local (Solo en este navegador)' : 'URL Pública (Visible para todos)'}
               </div>
               <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {isDataUrl ? 'Data Base64 String' : value}
+                {isDataUrl ? 'Solo funciona localmente — conectá Supabase para que se suba a la nube' : value}
               </div>
             </div>
           </div>
@@ -202,7 +260,8 @@ const HybridMediaInput: React.FC<HybridMediaInputProps> = ({
               background: 'transparent',
               border: 'none',
               color: 'var(--brand-red)',
-              cursor: 'pointer'
+              cursor: 'pointer',
+              flexShrink: 0
             }}
             title="Eliminar recurso"
           >

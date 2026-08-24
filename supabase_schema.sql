@@ -55,3 +55,42 @@ CREATE POLICY "Permitir lectura publica de leads VIP"
 
 -- 5. Habilitar Realtime en la tabla de configuración para cambios instantáneos por WebSocket
 ALTER PUBLICATION supabase_realtime ADD TABLE public.alquimia_cms_config;
+
+-- ========================================================
+-- 6. CREAR BUCKET DE STORAGE PARA ARCHIVOS MULTIMEDIA
+-- ========================================================
+-- NOTA: Esto se ejecuta desde el SQL Editor también.
+-- Crea el bucket público 'alquimia-media' para almacenar imágenes y videos.
+
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('alquimia-media', 'alquimia-media', true)
+ON CONFLICT (id) DO NOTHING;
+
+-- Política: Permitir subir archivos públicamente (anon upload)
+DROP POLICY IF EXISTS "Permitir upload publico al bucket alquimia-media" ON storage.objects;
+CREATE POLICY "Permitir upload publico al bucket alquimia-media"
+  ON storage.objects
+  FOR INSERT
+  WITH CHECK (bucket_id = 'alquimia-media');
+
+-- Política: Permitir lectura pública de archivos del bucket
+DROP POLICY IF EXISTS "Permitir lectura publica del bucket alquimia-media" ON storage.objects;
+CREATE POLICY "Permitir lectura publica del bucket alquimia-media"
+  ON storage.objects
+  FOR SELECT
+  USING (bucket_id = 'alquimia-media');
+
+-- Política: Permitir actualizar/reemplazar archivos públicamente
+DROP POLICY IF EXISTS "Permitir update publico del bucket alquimia-media" ON storage.objects;
+CREATE POLICY "Permitir update publico del bucket alquimia-media"
+  ON storage.objects
+  FOR UPDATE
+  USING (bucket_id = 'alquimia-media')
+  WITH CHECK (bucket_id = 'alquimia-media');
+
+-- Política: Permitir eliminar archivos públicamente
+DROP POLICY IF EXISTS "Permitir delete publico del bucket alquimia-media" ON storage.objects;
+CREATE POLICY "Permitir delete publico del bucket alquimia-media"
+  ON storage.objects
+  FOR DELETE
+  USING (bucket_id = 'alquimia-media');
