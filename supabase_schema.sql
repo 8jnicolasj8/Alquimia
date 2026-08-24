@@ -54,7 +54,17 @@ CREATE POLICY "Permitir lectura publica de leads VIP"
   USING (true);
 
 -- 5. Habilitar Realtime en la tabla de configuración para cambios instantáneos por WebSocket
-ALTER PUBLICATION supabase_realtime ADD TABLE public.alquimia_cms_config;
+-- (IF NOT EXISTS guard: evita error si la tabla ya está en la publicación)
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND tablename = 'alquimia_cms_config'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.alquimia_cms_config;
+  END IF;
+END $$;
 
 -- ========================================================
 -- 6. CREAR BUCKET DE STORAGE PARA ARCHIVOS MULTIMEDIA
