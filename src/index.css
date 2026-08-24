@@ -1,0 +1,90 @@
+:root {
+  --bg-main: #050505;
+  --bg-surface: #121212;
+  --bg-surface-elevated: #1a1a1a;
+  --brand-red: #E60000;
+  --brand-red-glow: rgba(230, 0, 0, 0.4);
+  --brand-red-muted: rgba(230, 0, 0, 0.15);
+  --brand-white: #FFFFFF;
+  --text-muted: #8A8A8A;
+  --glass-border: rgba(255, 255, 255, 0.05);
+  --glass-bg: rgba(18, 18, 18, 0.6);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background-color: var(--bg-main);
+  color: var(--brand-white);
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Syne', sans-serif;
+  text-transform: uppercase;
+}
+
+/* Glassmorphism utilities */
+.glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--glass-border);
+}
+
+/* Strobe effect */
+@keyframes strobe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.strobe {
+  animation: strobe 0.1s infinite;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-main);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--brand-red-muted);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--brand-red);
+}
+
+.text-gradient {
+  background: linear-gradient(to right, var(--brand-white), var(--brand-red));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+@keyframes strobeFlash {
+  0% { opacity: 0.9; }
+  33% { opacity: 0; }
+  66% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes rgbGlitch {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-3px, 2px); filter: hue-rotate(90deg); }
+  50% { transform: translate(3px, -2px); filter: hue-rotate(180deg); }
+  75% { transform: translate(-2px, -1px); filter: hue-rotate(270deg); }
+  100% { transform: translate(0, 0); filter: hue-rotate(0deg); }
+}
+
+.active-glitch-strobe {
+  animation: rgbGlitch 0.15s ease-in-out;
+}
+
