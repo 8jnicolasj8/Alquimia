@@ -70,33 +70,14 @@ const App: React.FC = () => {
           <InteractiveGallery />
         </GlitchSection>
 
-        {/* Discrete Footer Admin link */}
+        {/* Footer */}
         <footer style={{
           padding: '2rem 1.5rem 3rem 1.5rem',
           textAlign: 'center',
           color: 'var(--text-muted)',
-          fontSize: '0.8rem',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          gap: '1.5rem'
+          fontSize: '0.8rem'
         }}>
           <span>© 2026 Fiesta Alquimia. Todos los derechos reservados.</span>
-          <button
-            onClick={() => setIsAdminView(true)}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'rgba(255,255,255,0.3)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.3rem',
-              fontSize: '0.75rem'
-            }}
-          >
-            <Shield size={12} /> Admin
-          </button>
         </footer>
       </main>
     </>
