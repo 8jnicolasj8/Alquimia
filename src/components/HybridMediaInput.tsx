@@ -25,6 +25,55 @@ const HybridMediaInput: React.FC<HybridMediaInputProps> = ({
   const isDataUrl = value && value.startsWith('data:');
   const isVideo = mediaType === 'video' || (value && (value.endsWith('.mp4') || value.startsWith('data:video')));
 
+  // Compress images client-side before uploading (max 1920px, 80% quality JPEG)
+  const compressImage = (file: File): Promise<Blob> => {
+    return new Promise((resolve, reject) => {
+      // If it's a video, don't compress
+      if (file.type.startsWith('video/')) {
+        resolve(file);
+        return;
+      }
+
+      const img = new Image();
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+
+      img.onload = () => {
+        const MAX_SIZE = 1920;
+        let { width, height } = img;
+
+        if (width > MAX_SIZE || height > MAX_SIZE) {
+          if (width > height) {
+            height = Math.round((height * MAX_SIZE) / width);
+            width = MAX_SIZE;
+          } else {
+            width = Math.round((width * MAX_SIZE) / height);
+            height = MAX_SIZE;
+          }
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+        ctx?.drawImage(img, 0, 0, width, height);
+
+        canvas.toBlob(
+          (blob) => {
+            if (blob) {
+              resolve(blob);
+            } else {
+              resolve(file); // fallback to original if compression fails
+            }
+          },
+          'image/jpeg',
+          0.80
+        );
+      };
+
+      img.onerror = () => reject(new Error('No se pudo leer la imagen para comprimirla.'));
+      img.src = URL.createObjectURL(file);
+    });
+  };
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -32,18 +81,24 @@ const HybridMediaInput: React.FC<HybridMediaInputProps> = ({
     setUploading(true);
     setUploadError('');
 
-    // If Supabase is configured, upload to Supabase Storage bucket
+    // If Supabase is configured, compress + upload to Storage bucket
     if (isSupabaseConfigured && supabase) {
       try {
-        const ext = file.name.split('.').pop() || 'bin';
+        // Compress image before uploading
+        const processedFile = file.type.startsWith('image/')
+          ? await compressImage(file)
+          : file;
+
+        const ext = file.type.startsWith('image/') ? 'jpg' : (file.name.split('.').pop() || 'bin');
         const uniqueName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
         const filePath = `uploads/${uniqueName}`;
 
         const { error: uploadErr } = await supabase.storage
           .from('alquimia-media')
-          .upload(filePath, file, {
+          .upload(filePath, processedFile, {
             cacheControl: '31536000',
-            upsert: false
+            upsert: false,
+            contentType: file.type.startsWith('image/') ? 'image/jpeg' : file.type
           });
 
         if (uploadErr) {
@@ -62,28 +117,14 @@ const HybridMediaInput: React.FC<HybridMediaInputProps> = ({
         }
       } catch (err: any) {
         console.error('Supabase Storage upload error:', err);
-        setUploadError(err.message || 'Error al subir el archivo a Supabase Storage.');
-        // Fallback to local base64
-        fallbackToBase64(file);
+        setUploadError(err.message || 'Error al subir el archivo a Supabase Storage. Revisá la consola (F12) para más detalles.');
+        // DO NOT fallback to base64 — it bloats localStorage and crashes the app
       }
     } else {
-      // Fallback: No Supabase configured, use local base64 (only works locally)
-      fallbackToBase64(file);
+      setUploadError('Supabase no está configurado. Usá el modo "Link URL Externa" para pegar un link.');
     }
 
     setUploading(false);
-  };
-
-  const fallbackToBase64 = (file: File) => {
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const result = event.target?.result as string;
-      if (result) onChange(result);
-    };
-    reader.onerror = () => {
-      setUploadError('Error al leer el archivo local.');
-    };
-    reader.readAsDataURL(file);
   };
 
   return (

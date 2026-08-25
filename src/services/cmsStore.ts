@@ -127,9 +127,17 @@ class CMSStore {
     const saved = localStorage.getItem('alquimia_cms_config');
     if (saved) {
       try {
-        const parsed = JSON.parse(saved);
-        this.config = this.mergeConfig(parsed);
+        // Check if stored data is bloated (>1MB = likely has base64 images stuck)
+        if (saved.length > 1_000_000) {
+          console.warn('LocalStorage config is bloated (' + (saved.length / 1024 / 1024).toFixed(1) + 'MB). Cleaning base64 data...');
+          localStorage.removeItem('alquimia_cms_config');
+          this.config = DEFAULT_CONFIG;
+        } else {
+          const parsed = JSON.parse(saved);
+          this.config = this.mergeConfig(parsed);
+        }
       } catch (e) {
+        localStorage.removeItem('alquimia_cms_config');
         this.config = DEFAULT_CONFIG;
       }
     } else {
