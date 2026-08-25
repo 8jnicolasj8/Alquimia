@@ -172,7 +172,9 @@ class CMSStore {
 
       if (data && data.config) {
         this.config = this.mergeConfig(data.config);
-        localStorage.setItem('alquimia_cms_config', JSON.stringify(this.config));
+        try {
+          localStorage.setItem('alquimia_cms_config', JSON.stringify(this.config));
+        } catch (e) {}
         this.notify();
       } else if (error && error.code === 'PGRST116') {
         // Row doesn't exist yet: initialize Supabase with current config
@@ -191,7 +193,9 @@ class CMSStore {
             const newConfig = (payload.new as { config?: Partial<LandingPageConfig> })?.config;
             if (newConfig) {
               this.config = this.mergeConfig(newConfig);
-              localStorage.setItem('alquimia_cms_config', JSON.stringify(this.config));
+              try {
+                localStorage.setItem('alquimia_cms_config', JSON.stringify(this.config));
+              } catch (e) {}
               this.notify();
             }
           }
@@ -208,7 +212,11 @@ class CMSStore {
 
   async updateConfig(newConfig: Partial<LandingPageConfig>) {
     this.config = this.mergeConfig({ ...this.config, ...newConfig });
-    localStorage.setItem('alquimia_cms_config', JSON.stringify(this.config));
+    try {
+      localStorage.setItem('alquimia_cms_config', JSON.stringify(this.config));
+    } catch (e) {
+      console.warn('LocalStorage limit exceeded, skipping local cache update.');
+    }
     this.notify();
 
     if (isSupabaseConfigured && supabase) {
